@@ -247,6 +247,13 @@ textarea{width:100%;min-height:140px;font:14px ui-monospace,monospace;border-rad
   <label style="flex-direction:row;display:flex;align-items:center;gap:8px">Tamaño<select id="sMM" style="width:auto"><option value="55">5,5 cm</option><option value="60">6 cm</option><option value="65">6,5 cm</option><option value="70">7 cm</option></select></label>
   <span class="note" id="pcnt"></span>
  </div>
+ <details class="panel" id="alignBox" style="margin-bottom:14px"><summary><b>Alinear el reverso con el frente</b></summary>
+  <p class="note">En el PDF el reverso ya calza exacto con el frente, y el color del reverso sobra 1 mm por cada lado para tapar pequeños corrimientos. Corta siempre por el borde negro del frente. Imprime a <b>tamaño real (100 %)</b>, no "ajustar a la página", y a doble cara <b>volteando por el lado largo</b>. Si tu impresora igual corre el reverso:</p>
+  <ol class="note" style="margin:0 0 10px;padding-left:20px"><li>Descarga la hoja de prueba e imprímela a doble cara igual que las cartas.</li><li>Ponla contra la luz mirando el lado de las reglas: anota en qué número de cada regla cae el centro de la cruz del frente.</li><li>Escribe esos números aquí y vuelve a descargar el PDF.</li></ol>
+  <div class="row"><button id="bTest">Hoja de prueba (PDF)</button>
+   <label style="flex-direction:row;display:flex;align-items:center;gap:8px">Horizontal (mm)<input id="sOffX" type="number" step="0.5" style="width:90px"></label>
+   <label style="flex-direction:row;display:flex;align-items:center;gap:8px">Vertical (mm)<input id="sOffY" type="number" step="0.5" style="width:90px"></label></div>
+ </details>
  <div class="cards" id="preview"></div>
 </section>
 
@@ -691,12 +698,35 @@ let dl=null;
 function loadPdfLib(){return window.jspdf?Promise.resolve():new Promise((ok,ko)=>{const t=document.createElement('script');t.src='lib/jspdf.umd.min.js';t.onload=ok;t.onerror=ko;document.head.append(t)})}
 const lat1=s=>String(s??'').replace(/[‘’]/g,"'").replace(/[“”]/g,'"').replace(/[–—]/g,'-').replace(/…/g,'...').normalize('NFC').split('').map(c=>c.charCodeAt(0)<256?c:(c.normalize('NFD')[0].charCodeAt(0)<256?c.normalize('NFD')[0]:'')).join('');
 const hex=c=>{if(c.length===4)c='#'+c[1]+c[1]+c[2]+c[2]+c[3]+c[3];return [1,3,5].map(i=>parseInt(c.slice(i,i+2),16))};
+let offX=+store.get('offx',0)||0,offY=+store.get('offy',0)||0;
+/* Alignment test sheet: front has a cross at each card centre, back has mm rulers there (with the current offset applied). */
+async function buildTest(){
+ await loadPdfLib();
+ const {jsPDF}=window.jspdf,doc=new jsPDF({unit:'mm',format:'a4'}),S=cardMM,G=2;
+ const cols=Math.floor(202/(S+G)),rows=Math.floor(289/(S+G));
+ const x0=(210-(cols*S+(cols-1)*G))/2,y0=(297-(rows*S+(rows-1)*G))/2;
+ doc.setFont('helvetica','normal');
+ for(const back of [false,true]){
+  if(back)doc.addPage();
+  for(let r=0;r<rows;r++)for(let c=0;c<cols;c++){
+   const x=x0+(back?cols-1-c:c)*(S+G)+(back?offX:0),y=y0+r*(S+G)+(back?offY:0),cx=x+S/2,cy=y+S/2;
+   doc.setDrawColor(150,150,150);doc.setLineWidth(.2);doc.roundedRect(x,y,S,S,S*.06,S*.06,'S');
+   if(!back){doc.setDrawColor(0,0,0);doc.setLineWidth(.5);doc.line(cx-12,cy,cx+12,cy);doc.line(cx,cy-12,cx,cy+12);doc.circle(cx,cy,1,'S')}
+   else{doc.setDrawColor(200,20,50);doc.setTextColor(200,20,50);doc.setLineWidth(.15);doc.setFontSize(5);
+    doc.line(cx-10,cy,cx+10,cy);doc.line(cx,cy-10,cx,cy+10);
+    for(let k=-10;k<=10;k++){const L=k%5===0?2.2:1.2;doc.line(cx+k,cy-L/2,cx+k,cy+L/2);doc.line(cx-L/2,cy+k,cx+L/2,cy+k);
+     if(k&&k%2===0){doc.text(String(k),cx+k,cy+3.4,{align:'center'});doc.text(String(k),cx+2,cy+k+.7)}}}
+  }
+  doc.setTextColor(0,0,0);doc.setFontSize(9);doc.text(back?'Reverso: mira desde este lado contra la luz. Horizontal = regla acostada, vertical = regla de pie (positivo = abajo). Ajuste actual: '+offX+' / '+offY+' mm':'Frente: imprime a tamaño real (100 %), doble cara volteando por el lado largo.',105,4,{align:'center',baseline:'top'});
+ }
+ return doc;
+}
 async function buildPdf(L,onProg){
  await loadPdfLib();
  const {jsPDF}=window.jspdf,doc=new jsPDF({unit:'mm',format:'a4'}),S=cardMM,G=2,pt=2.8346;
  const cols=Math.floor(202/(S+G)),rows=Math.floor(289/(S+G)),per=cols*rows;
  const x0=(210-(cols*S+(cols-1)*G))/2,y0=(297-(rows*S+(rows-1)*G))/2;
- const pos=(i,mirror)=>{const r=Math.floor(i/cols),c=i%cols;return [x0+(mirror?cols-1-c:c)*(S+G),y0+r*(S+G)]};
+ const pos=(i,mirror)=>{const r=Math.floor(i/cols),c=i%cols;return [x0+(mirror?cols-1-c:c)*(S+G)+(mirror?offX:0),y0+r*(S+G)+(mirror?offY:0)]};
  const fit=(txt,style,maxZ)=>{doc.setFont('helvetica',style);const r=wrapFit(txt,(s,z)=>doc.getStringUnitWidth(s)*z,S*.84,S*.25,S*maxZ,S*.045,1.15);doc.setFontSize(r.z*pt);doc.setLineHeightFactor(1.15);return r};
  let first=true;
  for(let p=0;p<L.length;p+=per){
@@ -712,7 +742,7 @@ async function buildPdf(L,onProg){
   });
   doc.addPage();
   g.forEach((s,i)=>{const [x,y]=pos(i,true),[bg,fg]=PAL[(p+i)%PAL.length];
-   doc.setFillColor(...hex(bg));doc.roundedRect(x,y,S,S,S*.06,S*.06,'F');doc.setTextColor(...hex(fg));
+   const bl=G/2;doc.setFillColor(...hex(bg));doc.roundedRect(x-bl,y-bl,S+2*bl,S+2*bl,S*.06+bl,S*.06+bl,'F');doc.setTextColor(...hex(fg));
    const box=(r,top)=>{const h=r.lines.length*r.z*1.15,y1=y+top+(S*.25-h)/2;r.lines.forEach((l,k)=>doc.text(l,x+S/2,y1+r.z*1.15*k+r.z*.075,{align:'center',baseline:'top'}))};
    box(fit(lat1(s.artist),'bold',.085),S*.06);
    doc.setFont('helvetica','bold');doc.setFontSize(S*.3*pt);doc.text(String(s.year),x+S/2,y+S*.5,{align:'center',baseline:'middle'});
@@ -734,6 +764,9 @@ $('#bPdf').onclick=async()=>{
 $('#bSave').onclick=async()=>{try{await dl.save({filename:'cartas-hitparty.html',data:sheetHtml(filtered())});toast('Hoja descargada: ábrela e imprime')}catch(e){toast('Descarga cancelada')}};
 
 {const st=document.createElement('style');st.textContent=CARDCSS;document.head.append(st)}
+$('#sOffX').value=offX;$('#sOffY').value=offY;
+$('#sOffX').onchange=e=>{offX=+e.target.value||0;store.set('offx',offX)};$('#sOffY').onchange=e=>{offY=+e.target.value||0;store.set('offy',offY)};
+$('#bTest').onclick=async()=>{try{const doc=await buildTest(),name='hitparty-prueba-alineacion.pdf';if(framed){if(!dl)throw 'nodl';await dl.save({filename:name,data:doc.output('blob')})}else doc.save(name)}catch(e){toast(e==='nodl'?'Aquí no se pueden descargar archivos: usa la app publicada':'No se pudo generar la hoja de prueba')}};
 $('#sMM').value=cardMM;$('#sMM').onchange=e=>{cardMM=+e.target.value;store.set('mm',cardMM);renderPreview()};
 /* ---------- settings ---------- */
 $('#sYts').value=ytStart;$('#sYts').onchange=e=>{ytStart=+e.target.value||0;store.set('yts',ytStart)};
