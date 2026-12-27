@@ -5,7 +5,7 @@ App web compañera para juegos de cartas musicales de línea de tiempo.
 - Escanea el QR de una carta (cámara en vivo o foto) y reproduce un fragmento de 15 s dentro de la app.
 - Reconoce las cartas de 19 ediciones de Hitster (datos: [songseeker-hitster-playlists](https://github.com/andygruber/songseeker-hitster-playlists), MIT).
 - Pool de 4 canciones por año de 1900 a 2025 fuera del repertorio de esas ediciones, más el top 20 Billboard Year-End 2010–2025.
-- Partidas online: alguien crea una sala y los demás entran con el código, el enlace o el QR (hasta 12 jugadores).
+- Partidas online: alguien crea una sala y los demás entran con el código, el enlace o el QR (hasta 12 jugadores). Se juega por turnos, con fichas para quitarse cartas.
 - Agrega tus canciones e imprime cartas nuevas a doble cara.
 
 No está afiliada a Hitster, Jumbo ni Billboard.

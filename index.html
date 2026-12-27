@@ -165,7 +165,7 @@ textarea{width:100%;min-height:140px;font:14px ui-monospace,monospace;border-rad
 #oQr{width:150px;background:#fff;border-radius:12px;overflow:hidden;line-height:0}#oQr svg{width:100%;height:auto}
 .opeople{list-style:none;margin:0;padding:0;background:var(--card);border-radius:18px;overflow:hidden}
 .opeople li{display:flex;gap:12px;align-items:center;padding:12px 16px;border-bottom:1px solid var(--line)}.opeople li:last-child{border:0}
-.opeople b{flex:1;overflow-wrap:anywhere}.opeople span{color:var(--mute);font-size:14px}.opeople span.ok{color:#2bd46c}.opeople em{font-style:normal;font-weight:700}
+.opeople b{flex:1;overflow-wrap:anywhere}.opeople span{color:var(--mute);font-size:14px}.opeople .otok{color:var(--sun)}.opeople em{font-style:normal;font-weight:700}
 .opeople .off{opacity:.5}
 .oline{display:grid;gap:8px}
 .ocard{display:flex;gap:14px;align-items:center;background:var(--card);border-radius:14px;padding:10px 14px}
@@ -173,7 +173,13 @@ textarea{width:100%;min-height:140px;font:14px ui-monospace,monospace;border-rad
 .ocard.new{outline:3px solid #2bd46c}
 .oslot{border:2px dashed var(--mute);color:var(--mute);width:100%}
 .oslot[aria-pressed=true]{border:2px solid var(--sun);background:var(--sun);color:#16121a}
+.otaken{border-radius:12px;padding:10px 14px;text-align:center;font-weight:700;background:var(--sun);color:#16121a;overflow-wrap:anywhere}.otaken.bet{background:var(--red);color:#fff}
+.otimer{display:flex;align-items:center;gap:14px;position:sticky;top:61px;z-index:2;background:var(--bg);padding-block:8px}.otimer h2{flex:1}
+#oLeft{font:400 44px/1 "Archivo Black",sans-serif;color:var(--sun);min-width:1.4em;text-align:end}
+.oname{border:0;margin:0}.oname legend{float:left;font-weight:700}.oname legend+*{clear:both}
+.opeople .cur{box-shadow:inset 4px 0 var(--sun)}#oMine summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:600}
 .obar{position:sticky;bottom:0;padding-block:10px;background:var(--bg)}
+.ouse{display:grid;grid-template-columns:2fr 1fr;gap:10px}
 .oquiet{border-color:var(--line);color:var(--mute)}
 #oArt.on{width:140px;aspect-ratio:1;margin:0 auto 12px;border-radius:10px;background:center/cover}
 </style>
@@ -211,7 +217,7 @@ textarea{width:100%;min-height:140px;font:14px ui-monospace,monospace;border-rad
    <li>Revela. Si acertaste la posición, te quedas con la carta. Si no, se descarta.</li>
    <li>Gana quien junte primero 10 cartas en su línea de tiempo.</li>
   </ol>
-  <p class="note">Online: cada jugador usa su teléfono, suena la misma canción para todos y cada uno la ubica en su línea. Quienes aciertan se quedan con la carta.</p>
+  <p class="note">Online: cada jugador usa su teléfono y todos ven la línea de quien tiene el turno. Después de que ubica la carta hay 10 segundos para usar una ficha: si se equivocó y tú marcas el lugar correcto, te quedas con la carta. Todos parten con 2 fichas y puedes juntar hasta 5; ganas una al escribir bien título y artista en tu turno. También sirven para cambiar la canción (1) o comprar una carta (3).</p>
   <p class="note">Variante: si además aciertas artista y título, ganas una ficha para saltarte una canción difícil.</p>
  </div>
  <div class="sec"><h3>MÁS</h3><div class="list">
