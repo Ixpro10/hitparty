@@ -5,7 +5,7 @@
    sala lleva la partida: elige canciones, corrige respuestas y manda el estado a los demás. */
 {
 const BROKERS=['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt','wss://test.mosquitto.org:8081/mqtt'];
-const ABC='ABCDEFGHJKMNPQRSTUVWXYZ23456789',CODE=5,MAX=12,GONE=20000,STEAL=10000,TOK0=2,TOKMAX=5;
+const ABC='ABCDEFGHJKMNPQRSTUVWXYZ23456789',CODE=5,MAX=12,GONE=20000,STEAL=10000,TOK0=0,TOKMAX=5;
 const rnd=(n,abc=ABC)=>[...crypto.getRandomValues(new Uint8Array(n))].map(x=>abc[x%abc.length]).join('');
 const cleanCode=t=>String(t||'').toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,CODE);
 const cleanName=t=>String(t||'').replace(/\s+/g,' ').trim().slice(0,16);
@@ -56,11 +56,16 @@ class Net{
 const fits=(tl,i,y)=>Number.isInteger(i)&&i>=0&&i<=tl.length&&(i===0||tl[i-1].y<=y)&&(i===tl.length||tl[i].y>=y);
 const card=s=>({y:+s.year,t:s.title,a:s.artist});
 const insert=(tl,c)=>{let i=tl.findIndex(x=>x.y>c.y);if(i<0)i=tl.length;tl.splice(i,0,c)};
-/* Title and artist typed by the player: forgives accents, extra words such as "(Remix)" and a few typos. */
-const plain=x=>String(x||'').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\(.*?\)|\[.*?\]/g,'').replace(/^(the|el|la|los|las) /,'').replace(/[^\p{L}\p{N}]/gu,'');
+/* Title and artist typed by the player. Compared by how they sound in Spanish or English, so k/c/q, s/c/z, b/v,
+   y/ll/i, a silent h, doubled letters and accents don't count as mistakes, plus one typo for every four letters. */
+const plain=x=>String(x||'').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\(.*?\)|\[.*?\]/g,'').replace(/&|\b(and|y|the|el|la|los|las)\b/g,' ').replace(/[^\p{L}\p{N}]/gu,'');
+const spoken=x=>plain(x).replace(/ph/g,'f').replace(/[cs]h/g,'x').replace(/h/g,'').replace(/qu(?=[ei])/g,'k').replace(/gu(?=[ei])/g,'g').replace(/c(?=[eiy])/g,'s').replace(/[cq]/g,'k').replace(/z/g,'s').replace(/v/g,'b').replace(/w/g,'u').replace(/ll|y/g,'i').replace(/(.)\1+/g,'$1');
 function dist(a,b){let d=[...Array(b.length+1).keys()];for(let i=1;i<=a.length;i++){const n=[i];for(let j=1;j<=b.length;j++)n[j]=Math.min(d[j]+1,n[j-1]+1,d[j-1]+(a[i-1]!==b[j-1]));d=n}return d[b.length]}
-const alike=(g,x)=>{g=plain(g);x=plain(x);return!!g&&!!x&&dist(g,x)<=Math.floor(x.length/5)};
-const named=(g,s)=>!!g&&(alike(g.t,s.title)||alike(g.t,s.title.split(' - ')[0]))&&[s.artist,...s.artist.split(/ ft\.? | feat\.? |,| & | and | y | x |\//i)].some(a=>alike(g.a,a));
+const bare=x=>String(x||'').toLowerCase().replace(/\s+/g,' ').trim();
+const alike=(g,x)=>{if(!bare(g)||!bare(x))return false;if(bare(g)===bare(x))return true;const a=spoken(g),b=spoken(x);return!!a&&!!b&&dist(a,b)<=Math.floor(b.length/4)};
+const pieces=x=>[x,...x.split(/ ft\.? | feat\.? | featuring |,| & | and | with | con | vs\.? | y | x |\/|;/i)];
+/* Any one of the credited artists is enough; if several are typed, one of them has to be right. */
+const named=(g,s)=>!!g&&[s.title,s.title.split(' - ')[0],...s.title.split('/')].some(t=>alike(g.t,t))&&pieces(s.artist).some(a=>pieces(g.a).some(b=>alike(b,a)));
 
 window.HitpartyOnline=ctx=>{
 const {$,esc,store,toast,songs,preview,art,silence,clipLen}=ctx,box=$('#sala');
@@ -325,20 +330,20 @@ function paint(){
  else if(S.phase==='lobby'){
   h='<h2 class="oh">Sala abierta</h2>'+w+'<div class="panel oinvite"><span class="note">Código de la sala</span><div class="ocode">'+esc(R.code)+'</div><div id="oQr" role="img" aria-label="Código QR para entrar a la sala"></div>'+btn('oShare','Enviar invitación',R.host&&S.players.length>1?'':'sun')+'</div>'+
    '<h3 class="oh3">Jugadores ('+S.players.length+')</h3>'+people()+
-   (R.host?btn('oStart','Empezar partida','main big',S.players.length<2)+'<p class="note">'+(S.players.length<2?'Podrás empezar cuando entre alguien más. ':'')+'Todos parten con una carta y '+TOK0+' fichas. Gana quien junte primero '+Number(S.goal)+' cartas. Deja esta página abierta: tu teléfono lleva la partida.</p>':'<p class="note">La partida parte cuando '+esc(hostName())+' la empiece.</p>')+out;
+   (R.host?btn('oStart','Empezar partida','main big',S.players.length<2)+'<p class="note">'+(S.players.length<2?'Podrás empezar cuando entre alguien más. ':'')+'Todos parten con una carta y sin fichas. Gana quien junte primero '+Number(S.goal)+' cartas. Deja esta página abierta: tu teléfono lleva la partida.</p>':'<p class="note">La partida parte cuando '+esc(hostName())+' la empiece.</p>')+out;
  }else if(S.phase==='ready'){
   h=w+'<h2 class="oh">'+(S.next===R.me?'Te toca empezar':'Empieza '+esc(nx?.name))+'</h2>'+goBtn()+people()+mineBox()+jump()+out;
  }else if(S.phase==='play'){
   h=w+'<h2 class="oh">'+(my?'¿Dónde va esta canción?':'Turno de '+esc(tp.name))+'</h2>'+(S.busy?'<p class="omsg">Buscando otra canción…</p>':hearRow)+
    (my?line(me,true)+
-    '<fieldset class="panel oname"><legend>¿Sabes cuál es? Gana una ficha</legend><label>Título<input id="oGT" maxlength="80" autocomplete="off" value="'+esc(draft.t)+'"></label><label>Artista<input id="oGA" maxlength="80" autocomplete="off" value="'+esc(draft.a)+'"></label></fieldset>'+
+    '<fieldset class="panel oname"><legend>¿Sabes cuál es? Gana una ficha</legend><label>Título<input id="oGT" maxlength="80" autocomplete="off" value="'+esc(draft.t)+'"></label><label>Artista (basta uno)<input id="oGA" maxlength="80" autocomplete="off" value="'+esc(draft.a)+'"></label></fieldset>'+
     '<div class="obar">'+btn('oOk',sel===null?'Elige un lugar':'Confirmar','main big',sel===null||S.busy)+'</div>'+
     '<div class="row">'+btn('oSkip','Cambiar canción (1 ficha)','',me.tok<1||S.busy)+btn('oBuy','Comprar una carta (3 fichas)','',me.tok<3||S.busy)+'</div>'
    :'<p class="note">Está eligiendo dónde va la carta.</p>'+lineTitle(tp)+line(tp,false))+people()+mineBox()+jump()+out;
  }else if(S.phase==='steal'){
   const mb=S.bets.find(b=>b.id===R.me),can=!my&&me&&canSteal(me)&&!mb&&!S.pass.includes(R.me);
   h=w+'<div class="otimer"><h2 class="oh">'+(my?'¿Alguien usa una ficha?':can?'¿Usas una ficha?':mb?'Ficha puesta':'Tiempo de fichas')+'</h2><b id="oLeft" role="timer"></b></div>'+
-   '<p class="note">'+(can?'Si crees que '+esc(tp.name)+' se equivocó, toca el lugar correcto. Si aciertas, la carta es tuya.':my?'Los demás pueden quitarte la carta si te equivocaste.':mb?'Ya elegiste tu lugar.':me&&me.tok<1&&!mb?'No te quedan fichas.':'Esperando a los demás.')+'</p>'+
+   '<p class="note">'+(can?'Si crees que '+esc(tp.name)+' se equivocó, toca el lugar correcto. Si aciertas, la carta es tuya.':my?'Los demás pueden quitarte la carta si te equivocaste.':mb?'Ya elegiste tu lugar.':me&&me.tok<1&&!mb?'No tienes fichas.':'Esperando a los demás.')+'</p>'+
    lineTitle(tp)+line(tp,can)+(can?'<div class="obar ouse">'+btn('oBet',sel===null?'Elige un lugar':'Usar ficha','sun',sel===null)+btn('oPass','Pasar')+'</div>':'')+people()+out;
  }else{
   const s=S.song,q=S.res||{},end=S.phase==='end',by=byP(q.by),n=esc(tp?.name);
