@@ -152,6 +152,36 @@ textarea{width:100%;min-height:140px;font:14px ui-monospace,monospace;border-rad
 .gcard .more a,.gcard .more button{background:rgba(0,0,0,.3);border:1px solid rgba(255,255,255,.4);color:#fff;font-size:15px;border-radius:999px;min-height:40px;padding:6px 14px}
 .gcard .hint{font-size:12px;opacity:.75;margin-top:8px}
 .gs-msg p{font-size:18px;max-width:420px}
+/* ---------- online rooms ---------- */
+.oh{font-size:34px;margin-bottom:10px;overflow-wrap:anywhere}.oh3{font-size:18px;margin-top:8px}
+.oroom{display:grid;gap:16px}.oroom .oh{margin:0}.oroom .note{margin:0}
+.omsg{margin:0 0 12px;padding:12px 16px;border-radius:12px;background:var(--line);font-weight:600}
+.oroom .omsg{margin:0}
+.otabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
+.otabs button{border-color:var(--line);padding-inline:8px}.otabs [aria-pressed=true]{border-color:var(--sun);color:var(--sun)}
+.ocodein{font:400 28px "Archivo Black",sans-serif;letter-spacing:.2em;text-transform:uppercase;text-align:center}
+.oinvite{justify-items:center;text-align:center}
+.ocode{font:400 clamp(44px,15vw,72px)/1 "Archivo Black",sans-serif;letter-spacing:.08em;color:var(--sun)}
+#oQr{width:150px;background:#fff;border-radius:12px;overflow:hidden;line-height:0}#oQr svg{width:100%;height:auto}
+.opeople{list-style:none;margin:0;padding:0;background:var(--card);border-radius:18px;overflow:hidden}
+.opeople li{display:flex;gap:12px;align-items:center;padding:12px 16px;border-bottom:1px solid var(--line)}.opeople li:last-child{border:0}
+.opeople b{flex:1;overflow-wrap:anywhere}.opeople span{color:var(--mute);font-size:14px}.opeople .otok{color:var(--sun)}.opeople em{font-style:normal;font-weight:700}
+.opeople .off{opacity:.5}
+.oline{display:grid;gap:8px}
+.ocard{display:flex;gap:14px;align-items:center;background:var(--card);border-radius:14px;padding:10px 14px}
+.ocard b{font:400 24px "Archivo Black",sans-serif;color:var(--sun)}.ocard span{flex:1;font-weight:600;line-height:1.25;overflow-wrap:anywhere}.ocard small{display:block;color:var(--mute);font-weight:400}
+.ocard.new{outline:3px solid #2bd46c}
+.oslot{border:2px dashed var(--mute);color:var(--mute);width:100%}
+.oslot[aria-pressed=true]{border:2px solid var(--sun);background:var(--sun);color:#16121a}
+.otaken{border-radius:12px;padding:10px 14px;text-align:center;font-weight:700;background:var(--sun);color:#16121a;overflow-wrap:anywhere}.otaken.bet{background:var(--red);color:#fff}
+.otimer{display:flex;align-items:center;gap:14px;position:sticky;top:61px;z-index:2;background:var(--bg);padding-block:8px}.otimer h2{flex:1}
+#oLeft{font:400 44px/1 "Archivo Black",sans-serif;color:var(--sun);min-width:1.4em;text-align:end}
+.oname{border:0;margin:0}.oname legend{float:left;font-weight:700}.oname legend+*{clear:both}
+.opeople .cur{box-shadow:inset 4px 0 var(--sun)}#oMine summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:600}
+.obar{position:sticky;bottom:0;padding-block:10px;background:var(--bg)}
+.ouse{display:grid;grid-template-columns:2fr 1fr;gap:10px}
+.oquiet{border-color:var(--line);color:var(--mute)}
+#oArt.on{width:140px;aspect-ratio:1;margin:0 auto 12px;border-radius:10px;background:center/cover}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
@@ -169,10 +199,13 @@ textarea{width:100%;min-height:140px;font:14px ui-monospace,monospace;border-rad
   <p class="tag2">El juego de adivinar en qué año sonó cada canción</p>
   <div class="disc" id="disc0"><div class="hole"></div></div>
   <button class="main big" id="bPlayNow">Jugar ahora</button>
+  <button class="big" id="bOnline">Jugar online</button>
   <div class="hrow"><button id="bRules">Reglas y más</button><button id="bGear2" aria-label="Ajustes">⚙</button></div>
   <p class="note" id="homeSrc"></p>
  </div>
 </section>
+
+<section id="v-sala" hidden><div id="sala"></div></section>
 
 <section id="v-reglas" hidden>
  <div class="sec">
@@ -184,6 +217,7 @@ textarea{width:100%;min-height:140px;font:14px ui-monospace,monospace;border-rad
    <li>Revela. Si acertaste la posición, te quedas con la carta. Si no, se descarta.</li>
    <li>Gana quien junte primero 10 cartas en su línea de tiempo.</li>
   </ol>
+  <p class="note">Online: cada jugador usa su teléfono y todos ven la línea de quien tiene el turno. Después de que ubica la carta hay 10 segundos para usar una ficha: si se equivocó y tú marcas el lugar correcto, te quedas con la carta. Todos parten con 2 fichas y puedes juntar hasta 5; ganas una al escribir bien título y artista en tu turno. También sirven para cambiar la canción (1) o comprar una carta (3).</p>
   <p class="note">Variante: si además aciertas artista y título, ganas una ficha para saltarte una canción difícil.</p>
  </div>
  <div class="sec"><h3>MÁS</h3><div class="list">
@@ -333,6 +367,7 @@ textarea{width:100%;min-height:140px;font:14px ui-monospace,monospace;border-rad
 
 <script src="lib/jsQR.js"></script>
 <script src="lib/qrcode.js"></script>
+<script src="online.js"></script>
 <div id="game" hidden data-st="scan" role="dialog" aria-modal="true" aria-label="Partida">
  <div class="gtop"><div class="pill"><small>Modo de juego</small><b id="gMode"></b></div><button class="gx" id="gX" aria-label="Salir de la partida">✕</button></div>
  <div id="gCam"></div>
@@ -360,10 +395,11 @@ const dbg=m=>{const e=$('#dbg');if(!e)return;const d=new Date();e.textContent=(S
 const toast=t=>{const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>e.classList.remove('on'),2200)};
 
 /* ---------- routing ---------- */
-const views=['inicio','jugar','reglas','canciones','cartas','ajustes'],titles={inicio:'',jugar:'Jugar',reglas:'Reglas y más',canciones:'Canciones',cartas:'Imprimir cartas',ajustes:'Ajustes'};
-function route(){const v=views.includes(location.hash.slice(1))?location.hash.slice(1):'inicio';views.forEach(n=>$('#v-'+n).hidden=n!==v);$('#bBack').hidden=v==='inicio';$('#bGear').hidden=v==='ajustes'||v==='inicio';$('#hTitle').textContent=titles[v];scrollTo(0,0);if(v==='canciones')renderList();if(v==='cartas')renderPreview();if(v==='ajustes')paintSettings();if(v==='inicio')homeLine();if(v!=='jugar'){stopCam();try{clip.stop()}catch(e){}}}
+const views=['inicio','jugar','sala','reglas','canciones','cartas','ajustes'],titles={inicio:'',jugar:'Jugar',sala:'Partida online',reglas:'Reglas y más',canciones:'Canciones',cartas:'Imprimir cartas',ajustes:'Ajustes'};
+let online=null;
+function route(){const h=location.hash.slice(1).split('=')[0],v=views.includes(h)?h:'inicio';views.forEach(n=>$('#v-'+n).hidden=n!==v);$('#bBack').hidden=v==='inicio';$('#bGear').hidden=v==='ajustes'||v==='inicio';$('#hTitle').textContent=titles[v];scrollTo(0,0);if(v==='canciones')renderList();if(v==='cartas')renderPreview();if(v==='ajustes')paintSettings();if(v==='inicio')homeLine();if(v!=='jugar'){stopCam();try{clip.stop()}catch(e){}}online?.view(v==='sala')}
 addEventListener('hashchange',route);
-$('#bBack').onclick=()=>{location.hash=['canciones','cartas'].includes(location.hash.slice(1))&&history.length>1?'reglas':'inicio'};$('#bGear').onclick=$('#bGear2').onclick=()=>location.hash='ajustes';$('#bRules').onclick=()=>location.hash='reglas';$('#bPlayNow').onclick=()=>G.open();
+$('#bBack').onclick=()=>{location.hash=['canciones','cartas'].includes(location.hash.slice(1))&&history.length>1?'reglas':'inicio'};$('#bGear').onclick=$('#bGear2').onclick=()=>location.hash='ajustes';$('#bRules').onclick=()=>location.hash='reglas';$('#bPlayNow').onclick=()=>G.open();$('#bOnline').onclick=()=>location.hash='sala';$('#bOnline').hidden=framed;
 
 /* ---------- data ---------- */
 const ytId=u=>{const m=String(u||'').match(/(?:v=|youtu\.be\/|\/shorts\/|\/embed\/)([\w-]{11})/);return m?m[1]:''};
@@ -824,6 +860,10 @@ setInterval(()=>{if(G.on&&$('#game').dataset.st==='reveal')G.pp()},500);
 {const s0=show;show=r=>{s0(r);G.after(r)}}
 {const g0=clip.go;clip.go=function(){G.playing();return g0.apply(this,arguments)}}
 {const r0=revealSong;revealSong=s=>{r0(s);G.reveal(s)}}
+
+/* ---------- online rooms (online.js) ---------- */
+online=HitpartyOnline({$,esc,store,toast,silence,art,songs:allSongs,clipLen:()=>clipLen||30,
+ preview:async s=>{const u=await deezer(s).catch(()=>null);return u||itunes(s)}});
 
 (async()=>{
  await SP.handleReturn();route();loadYT();
