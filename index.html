@@ -397,7 +397,7 @@ const toast=t=>{const e=$('#toast');e.textContent=t;e.classList.add('on');clearT
 /* ---------- routing ---------- */
 const views=['inicio','jugar','sala','reglas','canciones','cartas','ajustes'],titles={inicio:'',jugar:'Jugar',sala:'Partida online',reglas:'Reglas y más',canciones:'Canciones',cartas:'Imprimir cartas',ajustes:'Ajustes'};
 let online=null;
-function route(){const h=location.hash.slice(1).split('=')[0],v=views.includes(h)?h:'inicio';views.forEach(n=>$('#v-'+n).hidden=n!==v);$('#bBack').hidden=v==='inicio';$('#bGear').hidden=v==='ajustes'||v==='inicio';$('#hTitle').textContent=titles[v];scrollTo(0,0);if(v==='canciones')renderList();if(v==='cartas')renderPreview();if(v==='ajustes')paintSettings();if(v==='inicio')homeLine();if(v!=='jugar'){stopCam();try{clip.stop()}catch(e){}}online?.view(v==='sala')}
+function route(){const h=location.hash.slice(1).split('=')[0],v=views.includes(h)?h:'inicio';views.forEach(n=>$('#v-'+n).hidden=n!==v);$('#bBack').hidden=v==='inicio';$('#bGear').hidden=v==='ajustes'||v==='inicio';$('#hTitle').textContent=titles[v];scrollTo(0,0);if(v==='canciones')renderList();if(v==='cartas')renderPreview();if(v==='ajustes')paintSettings();if(v==='inicio')homeLine();if(v!=='jugar'){readJob++;stopCam();try{clip.stop()}catch(e){}}online?.view(v==='sala')}
 addEventListener('hashchange',route);
 $('#bBack').onclick=()=>{location.hash=['canciones','cartas'].includes(location.hash.slice(1))&&history.length>1?'reglas':'inicio'};$('#bGear').onclick=$('#bGear2').onclick=()=>location.hash='ajustes';$('#bRules').onclick=()=>location.hash='reglas';$('#bPlayNow').onclick=()=>G.open();$('#bOnline').onclick=()=>location.hash='sala';$('#bOnline').hidden=framed;
 
@@ -407,7 +407,18 @@ function allSongs(){const pid=new Set(POOL.map(s=>s.id));return [...BB.map(s=>({
 const byId=id=>allSongs().find(s=>s.id===id);
 const searchUrl=s=>'https://music.youtube.com/search?q='+encodeURIComponent(s.artist+' '+s.title);
 const playUrl=(s,where=openIn)=>s.yt?(where==='yt'?'https://www.youtube.com/watch?v=':'https://music.youtube.com/watch?v=')+s.yt:(where==='yt'?'https://www.youtube.com/results?search_query='+encodeURIComponent(s.artist+' '+s.title):searchUrl(s));
-const cardUrl=s=>(s.yt?'https://music.youtube.com/watch?v='+s.yt+'&aa=':'https://music.youtube.com/search?q='+encodeURIComponent(s.artist+' '+s.title)+'&aa=')+encodeURIComponent(s.id);
+const cardUrl=s=>(s.yt?'https://music.youtube.com/watch?v='+s.yt+'&aa=':'https://music.youtube.com/search?q='+encodeURIComponent(s.artist+' '+s.title)+'&aa=')+encodeURIComponent(s.id)+(s.kind==='mine'?(s.yt?'&q='+encodeURIComponent(s.artist+' '+s.title):'')+'&aay='+s.year:'');
+
+/* Each list loads on its own, so one failure doesn't lose the others. Calling it again retries only what is missing. */
+const LISTS={hitster:d=>EDS=d,billboard:d=>BB=d,pool:d=>POOL=d,latam:d=>LAT=d},pending=new Set(Object.keys(LISTS));let loading=null;
+function loadData(){
+ return loading||(loading=Promise.all([...pending].map(async n=>{
+  for(let i=0;i<3;i++)try{const c=new AbortController(),t=setTimeout(()=>c.abort(),12000);try{const r=await fetch('data/'+n+'.json',{signal:c.signal});if(!r.ok)throw r.status;LISTS[n](await r.json());pending.delete(n);return}finally{clearTimeout(t)}}catch(e){dbg('Datos '+n+': '+e);await new Promise(r=>setTimeout(r,500))}
+ })).then(()=>{loading=null;return!pending.size}));
+}
+/* A code read before the lists are in would look unknown: wait for them. */
+let readJob=0;
+async function read(text){const j=++readJob;if(pending.size){$('#gHint').textContent='Cargando canciones…';toast('Cargando canciones…');await loadData()}if(j===readJob)show(resolve(text))}
 
 /* ---------- QR parsing ---------- */
 function resolve(text){const r=resolve0(text);r.raw=String(text).trim();return r}
@@ -434,7 +445,10 @@ function resolve0(text){
   return{missing:true,key,label:(E?E.name:'Edición "'+ed+'"')+' · carta '+num};
  }
  let aa=null;try{aa=new URL(text).searchParams.get('aa')}catch(e){}
- if(aa){const s=byId(aa);if(s)return{song:s,label:'Carta propia · '+(s.src||'Mis canciones')}}
+ if(aa){const s=byId(aa);if(s)return{song:s,label:'Carta propia · '+(s.src||'Mis canciones')};
+  /* A song added on another phone, or whose saved list was erased: the code itself says what to play. */
+  const P=new URL(text).searchParams,q=P.get('q'),y=+P.get('aay')||'';
+  if(q)return{song:{artist:'',title:q,year:y,yt:ytId(text),q},label:'Carta propia'}}
  const id=ytId(text);
  if(id){const s=allSongs().find(x=>x.yt===id);return{song:s||{artist:'',title:'',year:'',yt:id},label:s?'Carta propia':'Enlace de YouTube'}}
  if(aa===null&&/music\.youtube\.com\/search/.test(text)){try{const q=new URL(text).searchParams.get('q');return{song:{artist:q,title:'',year:'',yt:'',q},label:'Búsqueda'}}catch(e){}}
@@ -476,6 +490,11 @@ function jsonp(url){return new Promise((ok,ko)=>{const cb='cb'+Math.random().toS
 async function deezer(s){
  if(s.dz){const d=await jsonp('https://api.deezer.com/track/'+s.dz+'?output=jsonp');if(d&&d.preview)return d.preview}
  if(!s.title)return null;
+ if(s.q&&!s.artist){
+  const Q=norm(s.q),d=await jsonp('https://api.deezer.com/search?output=jsonp&limit=15&q='+encodeURIComponent(s.q));
+  const hit=(d.data||[]).find(x=>x.preview&&Q.includes(norm(x.title_short||x.title))&&Q.includes(norm(x.artist.name)));
+  if(!hit)return null;s.title=hit.title_short||hit.title;s.artist=hit.artist.name;s.dz=hit.id;return hit.preview;
+ }
  const first=String(s.artist).split(/ ft\.| feat|,| & | and | y | x /i)[0],T=norm(s.title),A=norm(first);
  const d=await jsonp('https://api.deezer.com/search?output=jsonp&limit=15&q='+encodeURIComponent(first+' '+s.title));
  const hit=(d.data||[]).find(x=>x.preview&&(norm(x.title).includes(T)||T.includes(norm(x.title)))&&(norm(x.artist.name).includes(A)||A.includes(norm(x.artist.name))));
@@ -484,7 +503,7 @@ async function deezer(s){
 async function itunes(s){
  const first=String(s.artist).split(/ ft\.| feat|,| & | and | y | x /i)[0];
  const T=norm(s.title),A=norm(first);
- const ok=x=>x.previewUrl&&(norm(x.trackName).includes(T)||T.includes(norm(x.trackName)))&&(norm(x.artistName).includes(A)||A.includes(norm(x.artistName)));
+ const ok=x=>x.previewUrl&&(norm(x.trackName).includes(T)||T.includes(norm(x.trackName)))&&(norm(x.artistName).includes(A)||A.includes(norm(x.artistName)))&&(s.artist||T.includes(norm(x.artistName)));
  for(const term of [first+' '+s.title,s.title]){const d=await jsonp('https://itunes.apple.com/search?media=music&entity=song&limit=25&country='+region+'&term='+encodeURIComponent(term));const hit=(d.results||[]).find(ok);if(hit)return hit.previewUrl}
  return null;
 }
@@ -553,7 +572,7 @@ function fullOpts(s){
 }
 let revealSong=function(s){
  if(!s||!s.title||$('#rev .reveal'))return;
- $('#rev').innerHTML='<div class="reveal"><div class="yr">'+esc(s.year||'¿?')+'</div><div class="tt">'+esc(s.title)+'</div><div>'+esc(s.artist)+'</div>'+(s.off?'<div class="hint">Año según Spotify: si la carta dice otro, vale el de la carta.</div>':'')+'</div>'+fullOpts(s);
+ $('#rev').innerHTML='<div class="reveal"><div class="yr">'+esc(s.year||'¿?')+'</div><div class="tt">'+esc(s.title)+'</div><div>'+esc(s.artist)+'</div>'+(s.off?'<div class="hint">Año según Spotify: si la carta dice otro, vale el de la carta.</div>':!s.year?'<div class="hint">El año está en el reverso de la carta.</div>':'')+'</div>'+fullOpts(s);
  $('#bRev')?.remove();$('#status').classList.remove('wait');$('#status').textContent='¿Acertaron?';
  const b=$('#bFullSp');if(b)b.onclick=async()=>{clip.stop();const u=s.sp?'spotify:track:'+s.sp:clip.uri||await SP.find(s).catch(()=>null);if(!u){toast('No la encontré en Spotify');return}try{await SP.play(u,0);toast('Sonando completa en Spotify')}catch(e){toast(spErr(e))}};
 }
@@ -653,14 +672,14 @@ async function startCam(){
  try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}})}catch(e){camFail();return}
  camOK=true;const v=document.createElement('video');v.playsInline=true;v.muted=true;v.srcObject=stream;(G.on?$('#gCam'):$('#disc')).append(v);await v.play().catch(()=>{});
  $('#status').textContent='Buscando QR…';
- const tick=()=>{if(!stream)return;if(v.videoWidth){const t=decode(v,v.videoWidth,v.videoHeight);if(t){stopCam();navigator.vibrate?.(60);show(resolve(t));return}}setTimeout(tick,180)};tick();
+ const tick=()=>{if(!stream)return;if(v.videoWidth){const t=decode(v,v.videoWidth,v.videoHeight);if(t){stopCam();navigator.vibrate?.(60);read(t);return}}setTimeout(tick,180)};tick();
 }
 function stopCam(){if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}document.querySelectorAll('#disc video,#gCam video').forEach(v=>v.remove())}
 function camFail(){if(G.on){$('#gHint').textContent='La cámara no está disponible: usa “Foto” o “Al azar”.'}$('#bCam').hidden=true;toast('La cámara en vivo no está disponible aquí: usa “Foto de la carta”')}
 $('#bCam').onclick=()=>{stopEmbed();G.open()};
-$('#fPhoto').onchange=e=>{const f=e.target.files[0];if(!f)return;const img=new Image();img.onload=()=>{const t=decode(img,img.naturalWidth,img.naturalHeight);URL.revokeObjectURL(img.src);e.target.value='';t?show(resolve(t)):toast('No encontré un QR en la foto. Prueba más cerca y con luz.')};img.src=URL.createObjectURL(f)};
+$('#fPhoto').onchange=e=>{const f=e.target.files[0];if(!f)return;const img=new Image();img.onload=()=>{const t=decode(img,img.naturalWidth,img.naturalHeight);URL.revokeObjectURL(img.src);e.target.value='';t?read(t):toast('No encontré un QR en la foto. Prueba más cerca y con luz.')};img.src=URL.createObjectURL(f)};
 $('#bRand').onclick=()=>{unlock();const a=allSongs();if(!a.length)return;stopEmbed();stopCam();const s=a[Math.random()*a.length|0];show({song:s,label:'Al azar · '+(s.src||'Mis canciones')})};
-$('#fManual').onsubmit=e=>{e.preventDefault();unlock();const t=$('#iManual').value;if(t.trim()){stopEmbed();show(resolve(t))}};
+$('#fManual').onsubmit=e=>{e.preventDefault();unlock();const t=$('#iManual').value;if(t.trim()){stopEmbed();read(t)}};
 
 /* ---------- song list ---------- */
 function filtered(){const q=$('#q').value.toLowerCase(),src=$('#fSrc').value,y=$('#fYear').value,yt=$('#fYt').value;return allSongs().filter(s=>(!q||(s.title+' '+s.artist).toLowerCase().includes(q))&&(!src||(src==='pool'?s.pool:s.kind===src))&&(!y||String(s.year)===y)&&(!yt||(!!s.yt)===(yt==='1'))).sort((a,b)=>b.year-a.year||a.title.localeCompare(b.title))}
@@ -814,7 +833,7 @@ function renderSettings(){const row=(n,k,c)=>'<tr><td>'+esc(n)+'</td><td><code>'
 /* ---------- full-screen game: scan → flip → reveal ---------- */
 const G={on:false,
  open(){if(framed){location.hash='jugar';return}location.hash='jugar';this.on=true;$('#game').hidden=false;document.body.style.overflow='hidden';this.mode();this.scan();unlock()},
- close(){this.on=false;clip.stop();stopCam();$('#game').hidden=true;document.body.style.overflow='';$('#pPlay').hidden=true;$('#status').textContent='Escanea una carta'},
+ close(){this.on=false;readJob++;clip.stop();stopCam();$('#game').hidden=true;document.body.style.overflow='';$('#pPlay').hidden=true;$('#status').textContent='Escanea una carta'},
  st(s){$('#game').dataset.st=s},
  mode(){$('#gMode').textContent=srcMode==='sp'?(clipLen?'Spotify · '+clipLen+' s':'Spotify · completas'):clipLen?'Fragmentos de '+clipLen+' s':'Fragmentos de 30 s'},
  scan(){clip.stop();this.st('scan');$('#gHint').textContent='Escanea el reverso de la siguiente carta';if(!stream)startCam()},
@@ -838,7 +857,7 @@ const G={on:false,
   const q=encodeURIComponent((s.artist+' '+s.title).trim());
   const sp=s.sp?'https://open.spotify.com/track/'+s.sp:'https://open.spotify.com/search/'+q,ym=s.yt?'https://music.youtube.com/watch?v='+s.yt:'https://music.youtube.com/search?q='+q;
   const c=$('#gCard');c.className='gcard';c.style.background=hues[h%hues.length];
-  c.innerHTML='<div class="art" id="gArt">♪</div><h2>'+esc(s.title)+'</h2><div class="who"><span class="yr">'+esc(s.year||'¿?')+'</span><span>'+esc(s.artist)+'</span></div>'+(s.off?'<div class="hint">Año según Spotify: si la carta dice otro, vale el de la carta.</div>':'')+
+  c.innerHTML='<div class="art" id="gArt">♪</div><h2>'+esc(s.title)+'</h2><div class="who"><span class="yr">'+esc(s.year||'¿?')+'</span><span>'+esc(s.artist)+'</span></div>'+(s.off?'<div class="hint">Año según Spotify: si la carta dice otro, vale el de la carta.</div>':!s.year?'<div class="hint">El año está en el reverso de la carta.</div>':'')+
    '<div class="more"><span style="width:100%;font-size:14px;opacity:.8">Escuchar completa:</span>'+(srcMode==='sp'?'<button id="gFull">En tu Spotify</button>':'')+'<a href="'+esc(sp)+'" target="_blank" rel="noopener">Spotify</a><a href="'+esc(ym)+'" target="_blank" rel="noopener">YouTube Music</a></div>'+
    '<div class="ctl"><button id="gMore" aria-label="Más opciones" aria-expanded="false">···</button><button class="pp" id="gPP" aria-label="Escuchar otra vez">▶</button></div>';
   $('#gMore').onclick=()=>{c.classList.toggle('open');$('#gMore').setAttribute('aria-expanded',c.classList.contains('open'))};
@@ -862,14 +881,14 @@ setInterval(()=>{if(G.on&&$('#game').dataset.st==='reveal')G.pp()},500);
 {const r0=revealSong;revealSong=s=>{r0(s);G.reveal(s)}}
 
 /* ---------- online rooms (online.js) ---------- */
-online=HitpartyOnline({$,esc,store,toast,silence,art,songs:allSongs,clipLen:()=>clipLen||30,
+/* If online.js didn't load, the rest of the app must keep working. */
+if(!window.HitpartyOnline)$('#bOnline').hidden=true;else online=HitpartyOnline({$,esc,store,toast,silence,art,songs:allSongs,clipLen:()=>clipLen||30,
  preview:async s=>{const u=await deezer(s).catch(()=>null);return u||itunes(s)}});
 
 (async()=>{
  await SP.handleReturn();route();loadYT();
- try{const [a,b,c,d]=await Promise.all(['hitster','billboard','pool','latam'].map(n=>fetch('data/'+n+'.json').then(r=>r.json())));EDS=a;BB=b;POOL=c;LAT=d}catch(e){toast('No se pudieron cargar los datos')}
+ if(!await loadData())toast('No se pudieron cargar todas las canciones');
  Promise.all(['official','skus'].map(n=>fetch('data/'+n+'.json').then(r=>r.json()))).then(([o,k])=>{OFF=o;SKUS=k;offP=1;renderSettings()}).catch(e=>dbg('Ediciones oficiales: '+e));
- try{}catch(e){toast('No se pudieron cargar los datos')}
  renderSettings();route();
  if(window.claude?.use){try{dl=await claude.use('downloads');if(dl)$('#bSave').hidden=false}catch(e){}}
 })();
